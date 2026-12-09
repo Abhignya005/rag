@@ -68,7 +68,7 @@ class AppSettings:
     # Models
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_temperature: float = 0.2
     gemini_max_output_tokens: int = 1024
     gemini_timeout_seconds: int = 30
@@ -138,14 +138,19 @@ class AppSettings:
     @staticmethod
     def get_gemini_api_key() -> str:
         """Read GEMINI_API_KEY from environment without caching it in serialized configs."""
-        load_dotenv(override=False)
+        default_env = PROJECT_ROOT / ".env"
+        if default_env.exists():
+            load_dotenv(dotenv_path=default_env, override=False)
+        else:
+            load_dotenv(override=False)
         return os.getenv("GEMINI_API_KEY", "").strip()
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> "AppSettings":
         """Load configuration from environment variables and optional .env file."""
-        if env_file is not None and env_file.exists():
-            load_dotenv(dotenv_path=env_file, override=False)
+        resolved_env = env_file if env_file is not None else (PROJECT_ROOT / ".env")
+        if resolved_env.exists():
+            load_dotenv(dotenv_path=resolved_env, override=False)
         else:
             load_dotenv(override=False)
 
@@ -177,7 +182,7 @@ class AppSettings:
             reranker_model=os.getenv(
                 "RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"
             ).strip(),
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
             gemini_temperature=_parse_float(os.getenv("GEMINI_TEMPERATURE"), 0.2),
             gemini_max_output_tokens=_parse_int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS"), 1024),
             gemini_timeout_seconds=_parse_int(os.getenv("GEMINI_TIMEOUT_SECONDS"), 30),

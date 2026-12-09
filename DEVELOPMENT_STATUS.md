@@ -30,10 +30,12 @@
    - Implemented retrieval, security, response, and latency metrics plus CSV/JSON export and 6 experimental suites (`evaluation/benchmark.py`).
 
 8. **Phase 12, 13 & 14 – Testing, Documentation & Verification**
-   - Pytest suite (`tests/`): **17 passed, 1 skipped** (`test_live_gemini.py` skipped when live key is unset).
+   - Default Pytest suite (`tests/`): **17 passed, 1 skipped** (`test_live_gemini.py` skipped when `RUN_LIVE_GEMINI_TESTS=1` is not set).
+   - Complete Pytest suite with live Gemini (`RUN_LIVE_GEMINI_TESTS=1`, model `gemini-3.5-flash-lite`): **18 passed**.
    - Completed `README.md`, `docs/architecture.md`, `docs/research_methodology.md`, `docs/limitations.md`, and `docs/interview_guide.md`.
 
 ## Unresolved Items / External Prerequisites
 
-- **Live Google Gemini API Verification**: Automated tests and benchmark runs used `MockGeminiProvider` (`is_mock=True`) alongside real `all-MiniLM-L6-v2` and `ms-marco-MiniLM-L-6-v2` models because no `GEMINI_API_KEY` is configured in `.env`. Live Gemini API evaluation remains unverified until the user adds a valid `GEMINI_API_KEY` locally in `.env`.
+- **Live Multi-Query Benchmark Run**: Live single-call generation via `google-genai` is verified with `gemini-3.5-flash-lite` (`test_live_gemini_generation` passed). The 21-query benchmark table in `README.md` was measured using `MockGeminiProvider` (`is_mock=True`) paired with real `all-MiniLM-L6-v2` and `ms-marco-MiniLM-L-6-v2` models; full live-Gemini benchmark runs can be triggered interactively in **Research Lab** with `.env` configured.
 - **Note on Python Version**: Host system runs Python 3.13.7 (rather than 3.11/3.12). All dependencies (`faiss-cpu 1.16.1`, `torch 2.15.0`, `sentence-transformers 6.3.0`, `streamlit 1.68.0`, `google-genai 3.8.0`) were verified on Python 3.13.7; `KMP_DUPLICATE_LIB_OK=TRUE` is set safely in `core/vector_store.py` to avoid Windows OpenMP DLL initialization conflicts with NumPy/Torch.
+

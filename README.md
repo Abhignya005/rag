@@ -222,7 +222,8 @@ Copy-Item .env.example .env
 Edit `.env` and set your local Google Gemini API key (never commit `.env`):
 
 ```env
-GEMINI_API_KEY=your_actual_api_key_here
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-3.5-flash-lite
 USE_MOCK_LLM=false
 ```
 
@@ -241,12 +242,16 @@ To run completely offline for deterministic development/testing without an API k
 ### Run Automated Tests
 
 ```powershell
-# Deterministic unit & integration suite (uses Mock LLM + deterministic test doubles)
+# Deterministic unit & integration suite (uses Mock LLM + deterministic test doubles; skips live test)
 .\.venv\Scripts\python.exe -m pytest -v
 
-# Optional live Gemini integration test (requires valid GEMINI_API_KEY in .env)
-$env:RUN_LIVE_GEMINI_TESTS="1"; .\.venv\Scripts\python.exe -m pytest tests/test_live_gemini.py -v
+# Complete suite including live Gemini integration test (verified with gemini-3.5-flash-lite: 18 passed)
+$env:RUN_LIVE_GEMINI_TESTS="1"; .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+Latest verified test runs:
+- Default offline mode: **17 passed, 1 skipped** (`test_live_gemini_generation` skipped unless `RUN_LIVE_GEMINI_TESTS=1`).
+- Live Gemini mode (`RUN_LIVE_GEMINI_TESTS=1`, model `gemini-3.5-flash-lite`): **18 passed**.
 
 ---
 
@@ -289,3 +294,4 @@ The tables below report **actual measured outputs** executed on the held-out `ev
 - **Future Improvements**: Sentence-level quarantine vs. chunk-level quarantine ablation, semantic NLI faithfulness verification, and multi-turn conversational injection testing.
 
 See [docs/limitations.md](docs/limitations.md) for a full disclosure of threat model boundaries and evaluation caveats.
+

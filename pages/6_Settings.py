@@ -26,14 +26,18 @@ with st.form("ragshield_settings_form"):
     st.subheader("LLM & Generation")
     col1, col2, col3 = st.columns(3)
     with col1:
+        model_options = [
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-2.5-pro",
+            "gemini-3.1-flash-lite",
+        ]
+        if settings.gemini_model and settings.gemini_model not in model_options:
+            model_options.insert(0, settings.gemini_model)
         gemini_model = st.selectbox(
             "Gemini Model",
-            options=["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
-            index=(
-                ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"].index(settings.gemini_model)
-                if settings.gemini_model in ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"]
-                else 0
-            ),
+            options=model_options,
+            index=model_options.index(settings.gemini_model),
         )
     with col2:
         gemini_temperature = st.slider(

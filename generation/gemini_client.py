@@ -313,6 +313,12 @@ class GeminiClient:
                     raise GeminiClientError(
                         "Invalid GEMINI_API_KEY. Please verify your key in the .env file."
                     ) from exc
+                if "not_found" in err_str or "404" in err_str:
+                    raise GeminiClientError(
+                        f"Configured Gemini model '{self.settings.gemini_model}' is unavailable "
+                        "(404 NOT_FOUND). Update GEMINI_MODEL in .env or Settings to an available "
+                        "model such as 'gemini-3.5-flash-lite'."
+                    ) from exc
 
                 is_retryable = any(
                     marker in err_str

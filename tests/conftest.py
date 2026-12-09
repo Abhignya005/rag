@@ -94,6 +94,7 @@ def test_settings(tmp_path: Path) -> AppSettings:
         faiss_index_dir=tmp_path / "faiss_index",
         quarantine_dir=tmp_path / "quarantine",
         results_dir=tmp_path / "results",
+        gemini_model=AppSettings.from_env().gemini_model,
         use_mock_llm=True,
         chunk_size=400,
         chunk_overlap=80,
