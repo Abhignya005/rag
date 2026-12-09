@@ -1,0 +1,32 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables & secrets
+.env
+*.env.local
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local storage & runtime artifacts
+storage/faiss_index/*
+!storage/faiss_index/.gitkeep
+storage/quarantine/*
+!storage/quarantine/.gitkeep
+storage/results/*
+!storage/results/.gitkeep
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
