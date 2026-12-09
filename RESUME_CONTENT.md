@@ -50,3 +50,4 @@ Python 3.13, Streamlit, Google Gemini (`google-genai` / `gemini-3.5-flash-lite`)
 - Built a defense-in-depth RAG security prototype treating all uploaded documents and retrieved chunks as untrusted data: combining 14 heuristic detection rules, Base64 payload decoding, selective batched LLM review, relevance-aware quarantine, XML instruction/data isolation, and zero-tool generation.
 - Evaluated false-positive resilience against legitimate OWASP-style cybersecurity documentation (`0.0000` FPR across tested thresholds `0.35/0.65`) and uncovered `63.64%–72.73%` unexpected clean-query attack marker leakage in unprotected Naive/Advanced baselines when poisoned chunks entered lower top-K slots.
 - Hardened post-generation validation with multi-ID citation verification (`[chunk_a, chunk_b]`), unauthorized output pattern blocking, bounded 1-retry regeneration, and safe abstention fallbacks.
+
