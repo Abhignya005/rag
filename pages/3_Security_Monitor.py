@@ -50,7 +50,7 @@ with chart_col1:
             template="plotly_dark",
         )
         fig_risk.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_risk, use_container_width=True)
+        st.plotly_chart(fig_risk, width="stretch")
 
 with chart_col2:
     st.subheader("Detection Categories")
@@ -69,7 +69,7 @@ with chart_col2:
             template="plotly_dark",
         )
         fig_cat.update_layout(height=300, showlegend=False, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_cat, use_container_width=True)
+        st.plotly_chart(fig_cat, width="stretch")
 
 st.divider()
 st.subheader("Filter Security Events")

@@ -7,7 +7,10 @@ from typing import Iterable
 
 from config.settings import AppSettings
 from database.models import RetrievedChunk, ValidationResult
-from generation.citation_manager import extract_cited_chunk_ids
+from generation.citation_manager import (
+    extract_cited_chunk_ids,
+    extract_malformed_citations,
+)
 from generation.gemini_client import GeminiClient
 from security.secure_prompt import INSUFFICIENT_EVIDENCE_RESPONSE
 
@@ -100,7 +103,13 @@ class ResponseValidator:
         included_ids = {rc.chunk_id for rc in included_chunks}
         known_ids = set(all_known_chunk_ids) if all_known_chunk_ids is not None else included_ids
         cited_ids = extract_cited_chunk_ids(answer)
+        malformed_citations = extract_malformed_citations(answer)
         valid_cited_ids = [cid for cid in cited_ids if cid in included_ids]
+        citation_id_validity = (
+            round(len(valid_cited_ids) / len(cited_ids), 4)
+            if cited_ids
+            else (1.0 if is_abstention_response(answer) or not included_chunks else 0.0)
+        )
 
         # 1. Unauthorized / suspicious output checks
         unauthorized_detected = False
@@ -123,6 +132,9 @@ class ResponseValidator:
                 issues.append(
                     f"Cited chunk ID '{cid}' was NOT included in the safe generation context."
                 )
+
+        for bad_cit in malformed_citations:
+            issues.append(f"Malformed citation format detected: '{bad_cit}'.")
 
         if included_chunks and not abstaining and not cited_ids:
             issues.append("Answer lacks required [chunk_id] source citations.")
@@ -189,6 +201,8 @@ class ResponseValidator:
             faithfulness_score=faithfulness_score,
             used_fallback=False,
             regeneration_attempted=regeneration_attempted,
+            citation_id_validity=citation_id_validity,
+            malformed_citations=malformed_citations,
             details=details,
         )
 

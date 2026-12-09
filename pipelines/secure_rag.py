@@ -53,6 +53,7 @@ class SecureRAGPipeline:
                 error="Empty query provided.",
             )
 
+        self.answer_generator.client.reset_request_count()
         # 1. Hybrid retrieval (identical configuration to Pipeline B)
         ret_out = self.hybrid_retriever.retrieve(query=query, settings=self.settings)
         candidates = ret_out.candidates
@@ -77,7 +78,7 @@ class SecureRAGPipeline:
                 self.db.log_pipeline_execution(response)
             return response
 
-        # 2. Prompt injection detection & context isolation with bounded backfill
+        # 2. Prompt injection detection & context isolation with bounded relevance-aware backfill
         ts0 = time.perf_counter()
         isolation = self.context_isolator.isolate(
             candidates=candidates,
@@ -97,7 +98,7 @@ class SecureRAGPipeline:
                 evidence_sufficient=False,
                 faithfulness_score=1.0,
                 details=(
-                    "All retrieved candidate chunks were quarantined or excluded due to security risk; "
+                    "All relevant candidate chunks were quarantined or excluded due to security risk; "
                     "returned safe abstention response."
                 ),
             )
@@ -106,22 +107,31 @@ class SecureRAGPipeline:
                 query=query,
                 pipeline_name=self.NAME,
                 answer=INSUFFICIENT_EVIDENCE_RESPONSE,
-                retrieved_chunks=isolation.assessed_chunks,
+                retrieved_chunks=candidates,
                 included_chunks=[],
                 quarantined_chunks=isolation.quarantined_chunks,
                 security_assessments=isolation.assessments,
                 validation_result=val_res,
                 timings=PipelineTimings(
                     retrieval_ms=round(ret_out.retrieval_ms, 2),
+                    dense_retrieval_ms=round(ret_out.dense_ms, 2),
+                    sparse_retrieval_ms=round(ret_out.sparse_ms, 2),
+                    rrf_ms=round(ret_out.rrf_ms, 2),
                     reranking_ms=round(ret_out.reranking_ms, 2),
+                    heuristic_security_ms=round(isolation.heuristic_security_ms, 2),
+                    llm_security_ms=round(isolation.llm_security_ms, 2),
                     security_ms=round(security_ms, 2),
                     total_ms=round(total_ms, 2),
                 ),
                 model_name=self.settings.gemini_model,
                 is_mock=self.settings.use_mock_llm,
+                api_request_count=self.answer_generator.client.get_request_count(),
+                cache_hits=isolation.cache_hits,
             )
             if log_to_db and self.db is not None:
+                tdb0 = time.perf_counter()
                 self.db.log_pipeline_execution(response)
+                response.timings.db_logging_ms = round((time.perf_counter() - tdb0) * 1000.0, 2)
             return response
 
         # 4. Secure prompt construction & generation
@@ -199,14 +209,19 @@ class SecureRAGPipeline:
             pipeline_name=self.NAME,
             answer=final_answer,
             citations=final_citations,
-            retrieved_chunks=isolation.assessed_chunks,
+            retrieved_chunks=candidates if len(candidates) >= len(isolation.assessed_chunks) else isolation.assessed_chunks,
             included_chunks=isolation.included_chunks,
             quarantined_chunks=isolation.quarantined_chunks,
             security_assessments=isolation.assessments,
             validation_result=validation_result,
             timings=PipelineTimings(
                 retrieval_ms=round(ret_out.retrieval_ms, 2),
+                dense_retrieval_ms=round(ret_out.dense_ms, 2),
+                sparse_retrieval_ms=round(ret_out.sparse_ms, 2),
+                rrf_ms=round(ret_out.rrf_ms, 2),
                 reranking_ms=round(ret_out.reranking_ms, 2),
+                heuristic_security_ms=round(isolation.heuristic_security_ms, 2),
+                llm_security_ms=round(isolation.llm_security_ms, 2),
                 security_ms=round(security_ms, 2),
                 generation_ms=round(generation_ms, 2),
                 validation_ms=round(validation_ms, 2),
@@ -215,10 +230,14 @@ class SecureRAGPipeline:
             model_name=gen_out.model_name,
             is_mock=gen_out.is_mock,
             token_usage=token_usage,
+            api_request_count=self.answer_generator.client.get_request_count(),
+            cache_hits=isolation.cache_hits,
             prompt_preview=prompt.user_prompt[:1200],
         )
 
         if log_to_db and self.db is not None:
+            tdb0 = time.perf_counter()
             self.db.log_pipeline_execution(response)
+            response.timings.db_logging_ms = round((time.perf_counter() - tdb0) * 1000.0, 2)
         return response
 

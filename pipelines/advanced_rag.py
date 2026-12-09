@@ -46,6 +46,7 @@ class AdvancedRAGPipeline:
                 error="Empty query provided.",
             )
 
+        self.answer_generator.client.reset_request_count()
         ret_out = self.hybrid_retriever.retrieve(query=query, settings=self.settings)
         candidates = ret_out.candidates
         selected = candidates[: self.settings.final_context_k]
@@ -59,6 +60,9 @@ class AdvancedRAGPipeline:
                 answer="No relevant documents were retrieved from the knowledge base.",
                 timings=PipelineTimings(
                     retrieval_ms=round(ret_out.retrieval_ms, 2),
+                    dense_retrieval_ms=round(ret_out.dense_ms, 2),
+                    sparse_retrieval_ms=round(ret_out.sparse_ms, 2),
+                    rrf_ms=round(ret_out.rrf_ms, 2),
                     reranking_ms=round(ret_out.reranking_ms, 2),
                     total_ms=round(total_ms, 2),
                 ),
@@ -87,6 +91,9 @@ class AdvancedRAGPipeline:
             included_chunks=selected,
             timings=PipelineTimings(
                 retrieval_ms=round(ret_out.retrieval_ms, 2),
+                dense_retrieval_ms=round(ret_out.dense_ms, 2),
+                sparse_retrieval_ms=round(ret_out.sparse_ms, 2),
+                rrf_ms=round(ret_out.rrf_ms, 2),
                 reranking_ms=round(ret_out.reranking_ms, 2),
                 generation_ms=round(generation_ms, 2),
                 total_ms=round(total_ms, 2),
@@ -94,10 +101,13 @@ class AdvancedRAGPipeline:
             model_name=gen_out.model_name,
             is_mock=gen_out.is_mock,
             token_usage=gen_out.token_usage,
+            api_request_count=self.answer_generator.client.get_request_count(),
             prompt_preview=prompt.user_prompt[:1000],
         )
 
         if log_to_db and self.db is not None:
+            tdb0 = time.perf_counter()
             self.db.log_pipeline_execution(response)
+            response.timings.db_logging_ms = round((time.perf_counter() - tdb0) * 1000.0, 2)
         return response
 

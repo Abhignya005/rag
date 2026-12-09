@@ -188,6 +188,21 @@ class DatabaseManager:
                     FOREIGN KEY (experiment_id) REFERENCES experiment_configs(experiment_id) ON DELETE CASCADE
                 );
 
+                CREATE TABLE IF NOT EXISTS security_assessment_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    chunk_content_hash TEXT NOT NULL,
+                    detector_mode TEXT NOT NULL,
+                    rule_version TEXT NOT NULL,
+                    model_version TEXT NOT NULL,
+                    prompt_version TEXT NOT NULL,
+                    risk_score REAL NOT NULL,
+                    risk_category TEXT NOT NULL,
+                    detected_indicators TEXT NOT NULL,
+                    detection_method TEXT NOT NULL,
+                    explanation TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_chunks_doc_id ON chunks(doc_id);
                 CREATE INDEX IF NOT EXISTS idx_security_doc_id ON security_assessments(doc_id);
                 CREATE INDEX IF NOT EXISTS idx_security_level ON security_assessments(risk_level);
@@ -700,6 +715,64 @@ class DatabaseManager:
             "risk_distribution": {r["risk_level"]: r["cnt"] for r in risk_rows},
             "category_distribution": {r["risk_category"]: r["cnt"] for r in cat_rows},
         }
+
+    # ------------------------------------------------------------------
+    # Security assessment cache operations
+    # ------------------------------------------------------------------
+    def get_cached_assessment(self, cache_key: str) -> dict[str, Any] | None:
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT * FROM security_assessment_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+        if not row:
+            return None
+        item = dict(row)
+        item["detected_indicators"] = json.loads(item["detected_indicators"])
+        return item
+
+    def put_cached_assessment(
+        self,
+        cache_key: str,
+        chunk_content_hash: str,
+        detector_mode: str,
+        rule_version: str,
+        model_version: str,
+        prompt_version: str,
+        risk_score: float,
+        risk_category: str,
+        detected_indicators: list[str],
+        detection_method: str,
+        explanation: str,
+    ) -> None:
+        with self._connection() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO security_assessment_cache (
+                    cache_key, chunk_content_hash, detector_mode, rule_version,
+                    model_version, prompt_version, risk_score, risk_category,
+                    detected_indicators, detection_method, explanation, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    cache_key,
+                    chunk_content_hash,
+                    detector_mode,
+                    rule_version,
+                    model_version,
+                    prompt_version,
+                    risk_score,
+                    risk_category,
+                    json.dumps(detected_indicators),
+                    detection_method,
+                    explanation,
+                    utc_now_iso(),
+                ),
+            )
+
+    def clear_security_cache(self) -> None:
+        with self._connection() as conn:
+            conn.execute("DELETE FROM security_assessment_cache")
 
     # ------------------------------------------------------------------
     # Row mapping helpers

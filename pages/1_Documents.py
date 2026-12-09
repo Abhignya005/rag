@@ -89,7 +89,7 @@ else:
             for d in docs
         ]
     )
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(df, width="stretch", hide_index=True)
 
     st.subheader("Inspect or Delete Document")
     doc_options = {f"{d.filename} ({d.doc_id})": d for d in docs}

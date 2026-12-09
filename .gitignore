@@ -21,6 +21,11 @@ storage/quarantine/*
 !storage/quarantine/.gitkeep
 storage/results/*
 !storage/results/.gitkeep
+!storage/results/RESEARCH_REPORT.md
+!storage/results/summary_metrics.csv
+!storage/results/live_summary.csv
+!storage/results/charts/
+!storage/results/charts/*.png
 *.db
 *.sqlite
 *.sqlite3
@@ -29,4 +34,3 @@ storage/results/*
 *.log
 .DS_Store
 Thumbs.db
-

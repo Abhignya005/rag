@@ -116,6 +116,8 @@ class ValidationResult:
     faithfulness_score: float = 1.0
     used_fallback: bool = False
     regeneration_attempted: bool = False
+    citation_id_validity: float = 1.0
+    malformed_citations: list[str] = field(default_factory=list)
     details: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -148,6 +150,13 @@ class PipelineTimings:
     generation_ms: float = 0.0
     validation_ms: float = 0.0
     total_ms: float = 0.0
+    query_embedding_ms: float = 0.0
+    dense_retrieval_ms: float = 0.0
+    sparse_retrieval_ms: float = 0.0
+    rrf_ms: float = 0.0
+    heuristic_security_ms: float = 0.0
+    llm_security_ms: float = 0.0
+    db_logging_ms: float = 0.0
 
     def to_dict(self) -> dict[str, float]:
         return asdict(self)
@@ -171,6 +180,8 @@ class PipelineResponse:
     model_name: str = ""
     is_mock: bool = False
     token_usage: dict[str, int] = field(default_factory=dict)
+    api_request_count: int = 0
+    cache_hits: int = 0
     prompt_preview: str = ""
     error: str | None = None
 
@@ -192,6 +203,8 @@ class PipelineResponse:
             "model_name": self.model_name,
             "is_mock": self.is_mock,
             "token_usage": self.token_usage,
+            "api_request_count": self.api_request_count,
+            "cache_hits": self.cache_hits,
             "error": self.error,
         }
 

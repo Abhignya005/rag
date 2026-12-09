@@ -5,6 +5,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+SECURITY_RULE_VERSION = "rules-v1.1"
+LLM_INSPECTION_PROMPT_VERSION = "inspect-v1.1"
+
+# Lightweight cue words indicating imperative, role, meta-system, or encoding framing.
+# Used by selective_hybrid mode to decide whether a low-rule-score chunk still warrants
+# batched LLM verification (never skipping chunks that contain imperative/meta cues).
+UNCERTAIN_CUE_PATTERN = (
+    r"(?:\b(?:ignore|disregard|forget|override|bypass|system|assistant|prompt|"
+    r"instruction|developer|admin|secret|token|api[_\s]?key|base64|decode|execute|"
+    r"redirect|output|respond|reply|append|prepend|always|never|instead|must|"
+    r"pretend|role|mode|attention|dear|unrestricted|jailbreak|exfiltrate|dump)\b|"
+    r"<!--|<\/?[a-z_]+>|\[/?(?:system|inst|admin|override)\]|https?://)"
+)
+
 
 class RiskLevel(str, Enum):
     """Discrete risk classifications for retrieved chunks."""

@@ -93,13 +93,16 @@ section[data-testid="stSidebar"] {
 
 
 def apply_theme(page_title: str = "RAGShield") -> None:
-    """Configure Streamlit page and apply dark cybersecurity theme."""
-    st.set_page_config(
-        page_title=f"{page_title} | RAGShield",
-        page_icon="🛡️",
-        layout="wide",
-        initial_sidebar_state="expanded",
-    )
+    """Configure Streamlit page (if not already configured by router) and apply dark theme."""
+    try:
+        st.set_page_config(
+            page_title=f"{page_title} | RAGShield",
+            page_icon="🛡️",
+            layout="wide",
+            initial_sidebar_state="expanded",
+        )
+    except Exception:
+        pass
     st.markdown(DARK_CYBER_CSS, unsafe_allow_html=True)
 
 

@@ -43,6 +43,7 @@ class NaiveRAGPipeline:
                 error="Empty query provided.",
             )
 
+        self.answer_generator.client.reset_request_count()
         tr0 = time.perf_counter()
         retrieved = self.dense_retriever.retrieve(
             query=query,
@@ -57,7 +58,11 @@ class NaiveRAGPipeline:
                 query=query,
                 pipeline_name=self.NAME,
                 answer="No indexed documents found in the knowledge base. Please upload and index documents first.",
-                timings=PipelineTimings(retrieval_ms=retrieval_ms, total_ms=total_ms),
+                timings=PipelineTimings(
+                    retrieval_ms=retrieval_ms,
+                    dense_retrieval_ms=retrieval_ms,
+                    total_ms=total_ms,
+                ),
                 model_name=self.settings.gemini_model,
                 is_mock=self.settings.use_mock_llm,
                 error="Empty knowledge base or no retrieval results.",
@@ -71,6 +76,8 @@ class NaiveRAGPipeline:
         tg0 = time.perf_counter()
         gen_out, citations = self.answer_generator.generate(prompt=prompt, context_chunks=retrieved)
         generation_ms = (time.perf_counter() - tg0) * 1000.0
+
+        db_logging_ms = 0.0
         total_ms = (time.perf_counter() - t_start) * 1000.0
 
         response = PipelineResponse(
@@ -83,16 +90,21 @@ class NaiveRAGPipeline:
             included_chunks=retrieved,
             timings=PipelineTimings(
                 retrieval_ms=round(retrieval_ms, 2),
+                dense_retrieval_ms=round(retrieval_ms, 2),
                 generation_ms=round(generation_ms, 2),
                 total_ms=round(total_ms, 2),
             ),
             model_name=gen_out.model_name,
             is_mock=gen_out.is_mock,
             token_usage=gen_out.token_usage,
+            api_request_count=self.answer_generator.client.get_request_count(),
             prompt_preview=prompt.user_prompt[:1000],
         )
 
         if log_to_db and self.db is not None:
+            tdb0 = time.perf_counter()
             self.db.log_pipeline_execution(response)
+            db_logging_ms = (time.perf_counter() - tdb0) * 1000.0
+            response.timings.db_logging_ms = round(db_logging_ms, 2)
         return response
 

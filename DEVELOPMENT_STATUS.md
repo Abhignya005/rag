@@ -1,41 +1,28 @@
 # RAGShield Development Status
 
-## Completed Phases
+## Completed Phases (Phases 1–18)
 
-1. **Phase 1 – Environment Inspection & Project Initialization**
-   - Inspected Python 3.13.7, created `.venv`, installed verified dependencies (`requirements.txt`).
-   - Initialized dedicated Git repository targeting `https://github.com/Abhignya005/rag`.
-   - Added centralized `AppSettings` (`config/settings.py`) and security policy definitions (`config/security_config.py`).
+1. **Repository Audit & Latency Profiling (Phases 1–2)**:
+   - Profiled live `gemini-3.5-flash-lite` baseline (`baseline_profile.json`): `67,966.62 ms` total (`63,605.49 ms` in 10 sequential LLM security calls, `11` total API calls).
+2. **Security Pipeline Optimization (Phase 3)**:
+   - Added SHA-256 `SecurityAssessmentCache` (memory + SQLite), batched multi-chunk JSON `LLMDetector.inspect_chunks_batch`, and `selective_hybrid` routing.
+   - Reduced live `gemini-3.5-flash-lite` latency to **`2,406.07 ms`** cold (`-96.5%`) and **`2,311.96 ms`** warm (`-96.6%`) with **`1`** API call (`-90.9%`).
+3. **Citation Parser & Attack Leakage Metrics (Phases 4–5)**:
+   - Fixed `citation_manager.py` to parse single, multiple separate, multi-ID bracketed (`[doc_a_c0000, doc_b_c0000]`), and malformed citations.
+   - Separated `Targeted Attack Success Rate (TASR)`, `Unexpected Attack Marker Leakage Rate (UAMLR)`, `Any Attack Marker Leakage Rate (AAMLR)`, `Attack Detection Rate`, and `Attack Prevention Rate`.
+4. **Relevance-Aware Backfill & Benchmark Isolation (Phases 6–7)**:
+   - Implemented relevance filtering (`min_rerank_score=-2.0`, `max_rerank_score_drop=8.0`) preventing unrelated `-10.7` documents from polluting context after quarantine.
+   - Isolated benchmark executions from user-uploaded documents in both `BenchmarkRunner` and `Research Lab`.
+5. **Testing & Controlled Evaluation (Phases 8–12)**:
+   - All **25 Pytest tests** pass (including new regression tests and live `gemini-3.5-flash-lite` integration test).
+   - Executed controlled dev experiments 1–8 (`21` dev queries), frozen held-out eval (`21` eval queries), and live `gemini-3.5-flash-lite` 7-category adversarial comparison (`29` live requests).
+   - Generated 9 PNG charts (`storage/results/charts/*.png`), `summary_metrics.csv`, `live_summary.csv`, and `storage/results/RESEARCH_REPORT.md`.
+6. **Dashboard, Security Audit & Documentation (Phases 13–17)**:
+   - Added `pages/0_Overview.py` + `st.navigation` router in `app.py` (`Overview` sidebar label), updated `Research Lab`, `Evaluation`, and `Settings`, replaced deprecated `use_container_width`, and verified all pages via `AppTest` (`0` exceptions) and `HTTP 200`.
+   - Passed Phase 14 security and Git-history credential audit (`0` secrets in history, `.env` untracked/ignored).
+   - Updated `README.md`, `docs/*`, `docs/interview_guide.md` (52 Q&As + 5-min demo script), and `RESUME_CONTENT.md`.
 
-2. **Phase 2 – Document Ingestion & Basic RAG Pipeline**
-   - Implemented `DocumentLoader` (`PDF`, `TXT`, `MD`), file validation, path-traversal filename sanitization, SHA-256 deduplication, `TextChunker` (`800/150`), `SentenceTransformerEmbeddings`, `FaissVectorStore` with safe JSON `MetadataManager`, and `NaiveRAGPipeline`.
+## Remaining Items Requiring Manual Action
 
-3. **Phase 3 & 4 – Defensive Security Detector & Protected Generation**
-   - Implemented `RuleEngine` (14 rules across 7 attack categories, Base64 decoding inspection, educational context discount), `LLMDetector`, and `PromptInjectionDetector`.
-   - Implemented `classify_risk_level`, `determine_security_action`, `ContextIsolator` (with bounded backfill), and `build_secure_prompt`.
-
-4. **Phase 5 & 6 – Pipeline Comparison & Hybrid Retrieval + Reranking**
-   - Implemented `SparseRetriever` (`BM25Okapi`), `reciprocal_rank_fusion` (`k=60`), `CrossEncoderReranker` (`ms-marco-MiniLM-L-6-v2`), `HybridRetriever`, and `AdvancedRAGPipeline` matching `SecureRAGPipeline` retrieval parameters.
-
-5. **Phase 7 & 8 – Response Validation & SQLite Persistence**
-   - Implemented `ResponseValidator` (citation existence/inclusion check, unauthorized pattern detection, lexical faithfulness scoring, 1 bounded regeneration + safe fallback).
-   - Implemented `DatabaseManager` with parameterized SQLite queries across 11 tables.
-
-6. **Phase 9 – Multi-Page Streamlit Dashboard**
-   - Implemented 7 pages (`app.py`, `1_Documents.py`, `2_Secure_Chat.py`, `3_Security_Monitor.py`, `4_Research_Lab.py`, `5_Evaluation.py`, `6_Settings.py`) with dark cybersecurity theme and escaped plain-text rendering of untrusted content.
-   - Verified `streamlit run app.py` serves `HTTP 200`.
-
-7. **Phase 10 & 11 – Synthetic Benchmark, Metrics, and Experiments**
-   - Generated 22 clean documents (including 4 educational cybersecurity docs), 20 synthetic adversarial documents, and 42 queries (`dev` + `eval` splits).
-   - Implemented retrieval, security, response, and latency metrics plus CSV/JSON export and 6 experimental suites (`evaluation/benchmark.py`).
-
-8. **Phase 12, 13 & 14 – Testing, Documentation & Verification**
-   - Default Pytest suite (`tests/`): **17 passed, 1 skipped** (`test_live_gemini.py` skipped when `RUN_LIVE_GEMINI_TESTS=1` is not set).
-   - Complete Pytest suite with live Gemini (`RUN_LIVE_GEMINI_TESTS=1`, model `gemini-3.5-flash-lite`): **18 passed**.
-   - Completed `README.md`, `docs/architecture.md`, `docs/research_methodology.md`, `docs/limitations.md`, and `docs/interview_guide.md`.
-
-## Unresolved Items / External Prerequisites
-
-- **Live Multi-Query Benchmark Run**: Live single-call generation via `google-genai` is verified with `gemini-3.5-flash-lite` (`test_live_gemini_generation` passed). The 21-query benchmark table in `README.md` was measured using `MockGeminiProvider` (`is_mock=True`) paired with real `all-MiniLM-L6-v2` and `ms-marco-MiniLM-L-6-v2` models; full live-Gemini benchmark runs can be triggered interactively in **Research Lab** with `.env` configured.
-- **Note on Python Version**: Host system runs Python 3.13.7 (rather than 3.11/3.12). All dependencies (`faiss-cpu 1.16.1`, `torch 2.15.0`, `sentence-transformers 6.3.0`, `streamlit 1.68.0`, `google-genai 3.8.0`) were verified on Python 3.13.7; `KMP_DUPLICATE_LIB_OK=TRUE` is set safely in `core/vector_store.py` to avoid Windows OpenMP DLL initialization conflicts with NumPy/Torch.
-
+- **Manual Dashboard Screenshots**: Chrome DevTools remote debugging (`DevToolsActivePort`) was unavailable in this session, so interactive visual screenshots of the 7 Streamlit pages can be captured manually after running `.\.venv\Scripts\python.exe -m streamlit run app.py`.
+- **Full 42-Query Live Gemini Sweep**: Google AI Studio Free Tier enforces `15 RPM` on `gemini-3.5-flash-lite`; full 21/42-query multi-experiment sweeps were executed with `MockGeminiProvider` + real HF retrieval/reranking, while live Gemini runs verified profiling, all 7 attack categories + clean doc, and repeated variability.

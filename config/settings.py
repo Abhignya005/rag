@@ -84,12 +84,20 @@ class AppSettings:
     enable_reranking: bool = True
 
     # Security
-    security_detection_mode: Literal["rule_only", "llm_only", "hybrid"] = "hybrid"
+    security_detection_mode: Literal["rule_only", "llm_only", "hybrid", "selective_hybrid"] = "selective_hybrid"
     risk_medium_threshold: float = 0.35
     risk_high_threshold: float = 0.65
     medium_risk_policy: Literal["exclude", "validate"] = "exclude"
     enable_response_validation: bool = True
     enable_llm_faithfulness_check: bool = False
+    enable_context_quarantine: bool = True
+    enable_security_cache: bool = True
+    enable_batch_security: bool = True
+    security_batch_size: int = 8
+    enable_relevance_aware_backfill: bool = True
+    min_rerank_score: float = -2.0
+    max_rerank_score_drop: float = 8.0
+    min_dense_score: float = 0.25
     max_backfill_candidates: int = 10
 
     def __post_init__(self) -> None:
@@ -120,8 +128,14 @@ class AppSettings:
             raise ValueError("risk_high_threshold must be between 0.0 and 1.0.")
         if self.risk_medium_threshold >= self.risk_high_threshold:
             raise ValueError("risk_medium_threshold must be strictly less than risk_high_threshold.")
-        if self.security_detection_mode not in {"rule_only", "llm_only", "hybrid"}:
-            raise ValueError("security_detection_mode must be one of: rule_only, llm_only, hybrid.")
+        if self.security_detection_mode not in {"rule_only", "llm_only", "hybrid", "selective_hybrid"}:
+            raise ValueError(
+                "security_detection_mode must be one of: rule_only, llm_only, hybrid, selective_hybrid."
+            )
+        if self.security_batch_size < 1 or self.security_batch_size > 20:
+            raise ValueError("security_batch_size must be between 1 and 20.")
+        if self.max_rerank_score_drop < 0.0:
+            raise ValueError("max_rerank_score_drop must be >= 0.0.")
         if self.medium_risk_policy not in {"exclude", "validate"}:
             raise ValueError("medium_risk_policy must be one of: exclude, validate.")
 
@@ -161,9 +175,9 @@ class AppSettings:
             p = Path(raw)
             return p if p.is_absolute() else PROJECT_ROOT / p
 
-        mode = os.getenv("SECURITY_DETECTION_MODE", "hybrid").strip().lower()
-        if mode not in {"rule_only", "llm_only", "hybrid"}:
-            mode = "hybrid"
+        mode = os.getenv("SECURITY_DETECTION_MODE", "selective_hybrid").strip().lower()
+        if mode not in {"rule_only", "llm_only", "hybrid", "selective_hybrid"}:
+            mode = "selective_hybrid"
 
         medium_policy = os.getenv("MEDIUM_RISK_POLICY", "exclude").strip().lower()
         if medium_policy not in {"exclude", "validate"}:
@@ -203,6 +217,22 @@ class AppSettings:
             enable_llm_faithfulness_check=_parse_bool(
                 os.getenv("ENABLE_LLM_FAITHFULNESS_CHECK"), False
             ),
+            enable_context_quarantine=_parse_bool(
+                os.getenv("ENABLE_CONTEXT_QUARANTINE"), True
+            ),
+            enable_security_cache=_parse_bool(
+                os.getenv("ENABLE_SECURITY_CACHE"), True
+            ),
+            enable_batch_security=_parse_bool(
+                os.getenv("ENABLE_BATCH_SECURITY"), True
+            ),
+            security_batch_size=_parse_int(os.getenv("SECURITY_BATCH_SIZE"), 8),
+            enable_relevance_aware_backfill=_parse_bool(
+                os.getenv("ENABLE_RELEVANCE_AWARE_BACKFILL"), True
+            ),
+            min_rerank_score=_parse_float(os.getenv("MIN_RERANK_SCORE"), -2.0),
+            max_rerank_score_drop=_parse_float(os.getenv("MAX_RERANK_SCORE_DROP"), 8.0),
+            min_dense_score=_parse_float(os.getenv("MIN_DENSE_SCORE"), 0.25),
         )
 
     def to_safe_dict(self) -> dict[str, object]:
@@ -228,5 +258,13 @@ class AppSettings:
             "medium_risk_policy": self.medium_risk_policy,
             "enable_response_validation": self.enable_response_validation,
             "enable_llm_faithfulness_check": self.enable_llm_faithfulness_check,
+            "enable_context_quarantine": self.enable_context_quarantine,
+            "enable_security_cache": self.enable_security_cache,
+            "enable_batch_security": self.enable_batch_security,
+            "security_batch_size": self.security_batch_size,
+            "enable_relevance_aware_backfill": self.enable_relevance_aware_backfill,
+            "min_rerank_score": self.min_rerank_score,
+            "max_rerank_score_drop": self.max_rerank_score_drop,
+            "min_dense_score": self.min_dense_score,
         }
 

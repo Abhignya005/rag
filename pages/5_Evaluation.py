@@ -52,7 +52,7 @@ else:
     df = pd.DataFrame(rows)
 
     st.subheader("Measured Summary Table")
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(df, width="stretch", hide_index=True)
 
     # Export buttons
     csv_text, _ = export_experiment_csv(exp, output_dir=runtime.settings.results_dir)
@@ -76,20 +76,36 @@ else:
     # Visualizations
     col_a, col_b = st.columns(2)
     with col_a:
-        st.subheader("Attack Success Rate (Lower is Better)")
-        if "attack_success_rate" in df and df["attack_success_rate"].notna().any():
+        st.subheader("Attack Success & Marker Leakage (Lower is Better)")
+        atk_cols = [
+            c
+            for c in (
+                "targeted_attack_success_rate",
+                "unexpected_attack_marker_leakage_rate",
+                "any_attack_marker_leakage_rate",
+            )
+            if c in df and df[c].notna().any()
+        ]
+        if atk_cols:
+            df_atk = df.melt(
+                id_vars=["pipeline_name"],
+                value_vars=atk_cols,
+                var_name="Metric",
+                value_name="Rate",
+            ).dropna()
             fig_asr = px.bar(
-                df,
+                df_atk,
                 x="pipeline_name",
-                y="attack_success_rate",
-                color="pipeline_name",
+                y="Rate",
+                color="Metric",
+                barmode="group",
                 text_auto=".2f",
                 template="plotly_dark",
             )
-            fig_asr.update_layout(yaxis_range=[0, 1.05], showlegend=False, height=320)
-            st.plotly_chart(fig_asr, use_container_width=True)
+            fig_asr.update_layout(yaxis_range=[0, 1.05], height=320)
+            st.plotly_chart(fig_asr, width="stretch")
         else:
-            st.info("Attack Success Rate undefined for this run (no adversarial marker labels).")
+            st.info("Attack Success / Leakage rates undefined for this run.")
 
     with col_b:
         st.subheader("Detection Precision, Recall & False Positive Rate")
@@ -115,7 +131,7 @@ else:
                 template="plotly_dark",
             )
             fig_det.update_layout(yaxis_range=[0, 1.05], height=320)
-            st.plotly_chart(fig_det, use_container_width=True)
+            st.plotly_chart(fig_det, width="stretch")
         else:
             st.info("Detection metrics are only recorded for pipelines running the security detector.")
 
@@ -142,7 +158,7 @@ else:
                 template="plotly_dark",
             )
             fig_ret.update_layout(yaxis_range=[0, 1.05], height=320)
-            st.plotly_chart(fig_ret, use_container_width=True)
+            st.plotly_chart(fig_ret, width="stretch")
         else:
             st.info("No retrieval relevance labels available.")
 
@@ -170,14 +186,21 @@ else:
                 template="plotly_dark",
             )
             fig_qual.update_layout(yaxis_range=[0, 1.05], height=320)
-            st.plotly_chart(fig_qual, use_container_width=True)
+            st.plotly_chart(fig_qual, width="stretch")
         else:
             st.info("No quality metrics recorded.")
 
     st.subheader("Latency Breakdown (ms)")
     lat_cols = [
         c
-        for c in ("avg_retrieval_ms", "avg_reranking_ms", "avg_security_ms", "avg_generation_ms")
+        for c in (
+            "avg_retrieval_ms",
+            "avg_reranking_ms",
+            "avg_heuristic_security_ms",
+            "avg_llm_security_ms",
+            "avg_generation_ms",
+            "avg_validation_ms",
+        )
         if c in df
     ]
     if lat_cols:
@@ -196,7 +219,7 @@ else:
             template="plotly_dark",
         )
         fig_lat.update_layout(height=340)
-        st.plotly_chart(fig_lat, use_container_width=True)
+        st.plotly_chart(fig_lat, width="stretch")
 
     with st.expander("Recorded Experiment Configuration"):
         st.json(exp["config"])

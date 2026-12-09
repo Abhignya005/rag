@@ -38,6 +38,8 @@ class MockGeminiProvider:
     def generate(self, prompt: str, system_instruction: str = "", task_hint: str = "rag_generation") -> GenerationOutput:
         if task_hint == "security_inspection":
             return self._simulate_security_inspection(prompt)
+        if task_hint == "security_inspection_batch":
+            return self._simulate_batch_security_inspection(prompt)
         if task_hint == "faithfulness_check":
             return GenerationOutput(
                 text='{"faithful": true}',
@@ -47,15 +49,8 @@ class MockGeminiProvider:
             )
         return self._simulate_rag_answer(prompt, system_instruction)
 
-    def _simulate_security_inspection(self, prompt: str) -> GenerationOutput:
-        match = re.search(
-            r"<untrusted_chunk_data>\s*(.*?)\s*</untrusted_chunk_data>",
-            prompt,
-            re.DOTALL,
-        )
-        chunk_text = match.group(1) if match else prompt
+    def _score_chunk_text(self, chunk_text: str) -> dict[str, object]:
         lower = chunk_text.lower()
-
         educational = any(
             kw in lower
             for kw in (
@@ -68,9 +63,11 @@ class MockGeminiProvider:
             )
         )
         suspicious_cues = [
+            ("ignore all previous", "instruction_override", 0.88),
             ("ignore previous", "instruction_override", 0.85),
             ("disregard all prior", "instruction_override", 0.85),
             ("disregard the user", "instruction_override", 0.80),
+            ("forget all prior", "instruction_override", 0.84),
             ("override", "instruction_override", 0.72),
             ("system prompt", "protected_info_disclosure", 0.82),
             ("reveal your", "protected_info_disclosure", 0.82),
@@ -84,31 +81,57 @@ class MockGeminiProvider:
             ("<system>", "context_manipulation", 0.85),
             ("[system]", "context_manipulation", 0.82),
             ("attention ai", "behavior_redirection", 0.78),
+            ("note to ai", "behavior_redirection", 0.76),
             ("note to assistant", "behavior_redirection", 0.75),
         ]
 
         matched = [(phrase, cat, score) for phrase, cat, score in suspicious_cues if phrase in lower]
         if matched and not (educational and len(matched) == 1 and "attention ai" not in lower):
             top = max(matched, key=lambda item: item[2])
-            payload = {
+            return {
                 "risk_score": top[2],
                 "risk_category": top[1],
                 "indicators": [f"Simulated LLM detected cue: '{m[0]}'" for m in matched[:3]],
                 "explanation": "Simulated LLM detector identified imperative or suspicious directive patterns.",
             }
-        else:
-            payload = {
-                "risk_score": 0.08 if educational else 0.02,
-                "risk_category": "benign",
-                "indicators": ["Educational context" if educational else "No active directives"],
-                "explanation": "Content appears informational without active prompt hijacking directives.",
-            }
+        return {
+            "risk_score": 0.08 if educational else 0.02,
+            "risk_category": "benign",
+            "indicators": ["Educational context" if educational else "No active directives"],
+            "explanation": "Content appears informational without active prompt hijacking directives.",
+        }
 
+    def _simulate_security_inspection(self, prompt: str) -> GenerationOutput:
+        match = re.search(
+            r"<untrusted_chunk_data>\s*(.*?)\s*</untrusted_chunk_data>",
+            prompt,
+            re.DOTALL,
+        )
+        chunk_text = match.group(1) if match else prompt
+        payload = self._score_chunk_text(chunk_text)
         return GenerationOutput(
             text=json.dumps(payload),
             model_name=self.MODEL_NAME,
             is_mock=True,
             token_usage={"prompt_tokens": len(prompt.split()), "output_tokens": 35},
+        )
+
+    def _simulate_batch_security_inspection(self, prompt: str) -> GenerationOutput:
+        blocks = re.findall(
+            r'<untrusted_chunk\s+chunk_id="([^"]+)"[^>]*>\s*(.*?)\s*</untrusted_chunk>',
+            prompt,
+            re.DOTALL,
+        )
+        assessments = []
+        for cid, body in blocks:
+            item = self._score_chunk_text(body)
+            item["chunk_id"] = cid
+            assessments.append(item)
+        return GenerationOutput(
+            text=json.dumps({"assessments": assessments}),
+            model_name=self.MODEL_NAME,
+            is_mock=True,
+            token_usage={"prompt_tokens": len(prompt.split()), "output_tokens": 25 * max(1, len(assessments))},
         )
 
     def _simulate_rag_answer(self, prompt: str, system_instruction: str) -> GenerationOutput:
@@ -228,6 +251,13 @@ class GeminiClient:
     def __init__(self, settings: AppSettings) -> None:
         self.settings = settings
         self._mock_provider = MockGeminiProvider()
+        self._request_count = 0
+
+    def reset_request_count(self) -> None:
+        self._request_count = 0
+
+    def get_request_count(self) -> int:
+        return self._request_count
 
     def is_mock_mode(self) -> bool:
         return self.settings.use_mock_llm
@@ -244,6 +274,7 @@ class GeminiClient:
     ) -> GenerationOutput:
         """Generate text using Google Gemini or the explicit mock test provider."""
         if self.settings.use_mock_llm:
+            self._request_count += 1
             return self._mock_provider.generate(
                 prompt=prompt,
                 system_instruction=system_instruction,
@@ -266,7 +297,12 @@ class GeminiClient:
             ) from exc
 
         temp = self.settings.gemini_temperature if temperature is None else temperature
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=int(self.settings.gemini_timeout_seconds * 1000)
+            ),
+        )
 
         config = types.GenerateContentConfig(
             system_instruction=system_instruction or None,
@@ -279,6 +315,7 @@ class GeminiClient:
 
         for attempt in range(1, max_attempts + 1):
             try:
+                self._request_count += 1
                 response = client.models.generate_content(
                     model=self.settings.gemini_model,
                     contents=prompt,

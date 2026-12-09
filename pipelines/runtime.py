@@ -18,6 +18,7 @@ from retrieval.dense_retriever import DenseRetriever
 from retrieval.hybrid_retriever import HybridRetriever
 from retrieval.reranker import CrossEncoderReranker, RerankerProtocol
 from retrieval.sparse_retriever import SparseRetriever
+from security.assessment_cache import SecurityAssessmentCache
 from security.context_isolation import ContextIsolator
 from security.injection_detector import PromptInjectionDetector
 from security.llm_detector import LLMDetector
@@ -88,10 +89,12 @@ def build_runtime(
     answer_generator = AnswerGenerator(gemini_client)
     rule_engine = RuleEngine()
     llm_detector = LLMDetector(gemini_client)
+    sec_cache = SecurityAssessmentCache(db_manager=db)
     detector = PromptInjectionDetector(
         settings=settings,
         rule_engine=rule_engine,
         llm_detector=llm_detector,
+        cache=sec_cache,
     )
     isolator = ContextIsolator(detector=detector, settings=settings)
     validator = ResponseValidator(settings=settings, gemini_client=gemini_client)

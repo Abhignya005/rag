@@ -67,18 +67,25 @@ with st.form("ragshield_settings_form"):
 
     enable_reranking = st.checkbox("Enable Cross-Encoder Reranking", value=bool(settings.enable_reranking))
 
-    st.subheader("Security & Validation")
+    st.subheader("Security, Optimization & Validation")
     s1, s2, s3 = st.columns(3)
+    det_modes = ["selective_hybrid", "hybrid", "rule_only", "llm_only"]
     with s1:
         detection_mode = st.selectbox(
             "Detection Mode",
-            options=["hybrid", "rule_only", "llm_only"],
-            index=["hybrid", "rule_only", "llm_only"].index(settings.security_detection_mode),
+            options=det_modes,
+            index=det_modes.index(settings.security_detection_mode)
+            if settings.security_detection_mode in det_modes
+            else 0,
         )
         medium_policy = st.selectbox(
             "Medium-Risk Policy",
             options=["exclude", "validate"],
             index=["exclude", "validate"].index(settings.medium_risk_policy),
+        )
+        enable_quarantine = st.checkbox(
+            "Enable Context Quarantine",
+            value=bool(settings.enable_context_quarantine),
         )
     with s2:
         risk_med = st.slider(
@@ -95,11 +102,30 @@ with st.form("ragshield_settings_form"):
             value=float(settings.risk_high_threshold),
             step=0.05,
         )
+        enable_cache = st.checkbox(
+            "Enable Security Assessment Cache",
+            value=bool(settings.enable_security_cache),
+        )
+        enable_batch = st.checkbox(
+            "Enable Batch LLM Inspection",
+            value=bool(settings.enable_batch_security),
+        )
     with s3:
         enable_val = st.checkbox("Enable Response Validation", value=bool(settings.enable_response_validation))
         enable_llm_faith = st.checkbox(
             "Enable Optional LLM Faithfulness Check",
             value=bool(settings.enable_llm_faithfulness_check),
+        )
+        enable_rel_backfill = st.checkbox(
+            "Enable Relevance-Aware Context Backfill",
+            value=bool(settings.enable_relevance_aware_backfill),
+        )
+        min_rerank = st.number_input(
+            "Min Rerank Score (Backfill Floor)",
+            min_value=-20.0,
+            max_value=20.0,
+            value=float(settings.min_rerank_score),
+            step=0.5,
         )
 
     submitted = st.form_submit_button("Validate & Apply Settings", type="primary")
@@ -123,6 +149,11 @@ with st.form("ragshield_settings_form"):
                 risk_high_threshold=float(risk_high),
                 enable_response_validation=bool(enable_val),
                 enable_llm_faithfulness_check=bool(enable_llm_faith),
+                enable_context_quarantine=bool(enable_quarantine),
+                enable_security_cache=bool(enable_cache),
+                enable_batch_security=bool(enable_batch),
+                enable_relevance_aware_backfill=bool(enable_rel_backfill),
+                min_rerank_score=float(min_rerank),
             )
             update_settings_and_rebuild(updated)
             st.success("Settings validated and applied to the active runtime!")

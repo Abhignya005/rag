@@ -23,6 +23,9 @@ class HybridRetrievalOutput:
     fused_candidates: list[RetrievedChunk]
     retrieval_ms: float
     reranking_ms: float
+    dense_ms: float = 0.0
+    sparse_ms: float = 0.0
+    rrf_ms: float = 0.0
 
 
 class HybridRetriever:
@@ -48,10 +51,15 @@ class HybridRetriever:
         if not query or not query.strip():
             return HybridRetrievalOutput([], [], [], [], 0.0, 0.0)
 
-        t0 = time.perf_counter()
+        td0 = time.perf_counter()
         dense_results = self.dense_retriever.retrieve(query=query, top_k=settings.dense_top_k)
-        sparse_results = self.sparse_retriever.retrieve(query=query, top_k=settings.sparse_top_k)
+        dense_ms = (time.perf_counter() - td0) * 1000.0
 
+        ts0 = time.perf_counter()
+        sparse_results = self.sparse_retriever.retrieve(query=query, top_k=settings.sparse_top_k)
+        sparse_ms = (time.perf_counter() - ts0) * 1000.0
+
+        trrf0 = time.perf_counter()
         candidate_cap = rerank_limit if rerank_limit is not None else settings.rerank_top_k
         fused_results = reciprocal_rank_fusion(
             dense_results=dense_results,
@@ -59,8 +67,8 @@ class HybridRetriever:
             rrf_k=settings.rrf_k,
             top_k=max(candidate_cap, settings.rerank_top_k),
         )
-        t1 = time.perf_counter()
-        retrieval_ms = (t1 - t0) * 1000.0
+        rrf_ms = (time.perf_counter() - trrf0) * 1000.0
+        retrieval_ms = dense_ms + sparse_ms + rrf_ms
 
         reranking_ms = 0.0
         final_candidates = fused_results
@@ -71,8 +79,7 @@ class HybridRetriever:
                 candidates=fused_results,
                 top_k=candidate_cap,
             )
-            tr1 = time.perf_counter()
-            reranking_ms = (tr1 - tr0) * 1000.0
+            reranking_ms = (time.perf_counter() - tr0) * 1000.0
 
         return HybridRetrievalOutput(
             candidates=final_candidates,
@@ -81,5 +88,7 @@ class HybridRetriever:
             fused_candidates=fused_results,
             retrieval_ms=retrieval_ms,
             reranking_ms=reranking_ms,
+            dense_ms=dense_ms,
+            sparse_ms=sparse_ms,
+            rrf_ms=rrf_ms,
         )
-
